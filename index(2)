@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Explorador de terrenos - Cuenca</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://cdn.plot.ly/plotly-2.32.0.min.js"></script>
+<style>
+:root{--navy:#142b4a;--blue:#245b91;--cyan:#dceaf6;--bg:#f3f6fa;--ink:#182536;--muted:#65758a;--line:#dce3eb;--green:#16845b}
+*{box-sizing:border-box}body{margin:0;font-family:Inter,Segoe UI,Arial,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:linear-gradient(115deg,#142b4a,#254f7e);color:white;padding:22px 26px}
+header h1{font-size:23px;margin:0 0 6px}header p{margin:0;color:#d9e7f4;font-size:13px}
+.wrap{max-width:1500px;margin:auto;padding:18px;display:grid;grid-template-columns:340px 1fr;gap:16px}
+.panel,.mapbox,.results{background:white;border:1px solid var(--line);border-radius:14px;box-shadow:0 3px 14px #18324b0b}
+.panel{padding:17px;height:fit-content}.panel h2,.results h2{font-size:16px;margin:0 0 13px;color:var(--navy)}
+.field{margin:12px 0}.field label{display:block;font-size:12px;font-weight:700;color:#43536a;margin-bottom:5px}
+select,input{width:100%;padding:9px 10px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:var(--ink)}
+input[type=range]{padding:0;accent-color:var(--blue)}.check{display:flex;align-items:center;gap:8px;font-size:13px;margin:8px 0}.check input{width:auto}
+button{border:0;border-radius:8px;padding:10px 12px;font-weight:700;cursor:pointer}
+.primary{background:var(--blue);color:white;width:100%;margin-top:8px}.secondary{background:#eaf0f6;color:#294763;width:100%;margin-top:7px}
+.hint{font-size:11px;color:var(--muted);line-height:1.45}.main{min-width:0;display:grid;gap:14px}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.kpi{background:white;border:1px solid var(--line);border-radius:12px;padding:12px}.kpi span{font-size:11px;color:var(--muted)}.kpi strong{display:block;font-size:20px;margin-top:5px;color:var(--navy)}
+.mapbox{overflow:hidden}.maphead{padding:12px 15px;display:flex;justify-content:space-between;gap:10px;align-items:center}.maphead b{font-size:14px;color:var(--navy)}#map{height:510px;width:100%;background:#e9eff5}
+.results{padding:15px}.results-head{display:flex;justify-content:space-between;gap:10px;align-items:center}.results-head small{color:var(--muted)}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.card{border:1px solid var(--line);border-radius:10px;padding:12px;min-width:0}.card.best{border:2px solid var(--green);background:#f5fbf8}
+.card h3{font-size:14px;margin:0 0 6px;color:var(--navy)}.price{font-size:18px;font-weight:800}.sub{font-size:11px;color:var(--muted);margin:3px 0 9px}
+.tags{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0}.tag{background:#edf2f7;color:#41556b;padding:4px 7px;border-radius:20px;font-size:10px}
+.card a{font-size:12px;color:#1e5d95;text-decoration:none;font-weight:700}.card a:hover{text-decoration:underline}
+.score{font-size:12px;color:var(--green);font-weight:800}.warning{background:#fff7e6;border:1px solid #f0d69b;color:#74531b;padding:10px 12px;border-radius:9px;font-size:12px;line-height:1.45;margin-bottom:12px}
+.empty{padding:20px;text-align:center;color:var(--muted);font-size:13px}
+.leaflet-popup-content{font-size:12px;line-height:1.5}.legend{background:white;padding:8px 10px;border-radius:8px;box-shadow:0 1px 8px #0002;font-size:11px}
+@media(max-width:900px){.wrap{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(2,1fr)}#map{height:420px}.reg-grid{grid-template-columns:1fr!important}}
+@media(max-width:560px){.cards{grid-template-columns:1fr}.maphead{align-items:flex-start;flex-direction:column}header h1{font-size:19px}}
+
+.statsbox{background:#fff;border:1px solid var(--line);border-radius:14px;padding:15px}
+.statsbox h2{font-size:16px;color:var(--navy);margin:0 0 5px}
+.statsbox .explain{font-size:11px;color:var(--muted);line-height:1.45;margin:0 0 12px}
+.statstable{width:100%;border-collapse:collapse;font-size:12px}
+.statstable th,.statstable td{padding:10px 8px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+.statstable th:first-child,.statstable td:first-child{text-align:left}
+.statstable th{color:#52647a;background:#f5f8fb;font-size:11px}
+.statstable tr:last-child td{border-bottom:0}
+.reg-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+@media(max-width:650px){.statstable{font-size:10px}.statstable th,.statstable td{padding:8px 4px}}
+</style></head><body>
+<header><h1>Explorador de terrenos · Cuenca y alrededores</h1><p>Mapa parroquial, comparación de propiedades y recomendación configurable a partir de tu Excel.</p></header>
+<div class="wrap">
+<aside class="panel">
+<h2>Filtros y criterios de compra</h2>
+<div class="field"><label for="parish">Parroquia</label><select id="parish"><option value="">Todas</option></select></div>
+<div class="field"><label for="zone">Zona</label><select id="zone"><option value="">Todas</option><option>Urbano</option><option>Rural</option></select></div>
+<div class="field"><label for="services">Servicios básicos</label><select id="services"><option value="">Indiferente</option><option>Si</option><option>No</option></select></div>
+<div class="field"><label for="sewer">Alcantarillado</label><select id="sewer"><option value="">Indiferente</option><option>Si</option><option>No</option></select></div>
+<div class="field"><label for="shape">Topografía</label><select id="shape"><option value="">Indiferente</option><option>Plano</option><option>Irregular</option></select></div>
+<div class="field"><label for="budget">Presupuesto máximo (USD)</label><input id="budget" type="number" min="0" placeholder="Sin límite"></div>
+<div class="field"><label for="minArea">Metraje mínimo (m²)</label><input id="minArea" type="number" min="0" placeholder="Sin mínimo"></div>
+<div class="field"><label for="objective">Criterio para recomendar parroquia</label>
+<select id="objective"><option value="balanced">Equilibrado</option><option value="cheap">Menor valor por m²</option><option value="services">Más servicios e infraestructura</option><option value="area">Mayor metraje</option></select></div>
+<p class="hint">La recomendación combina precio por m², servicios básicos, alcantarillado, terreno plano y metraje. Cambia el criterio para modificar la prioridad.</p>
+<button class="primary" id="apply">Aplicar filtros y actualizar recomendación</button><button class="secondary" id="reset">Limpiar filtros</button>
+<hr style="border:0;border-top:1px solid var(--line);margin:16px 0">
+<h2>¿Cómo se calcula?</h2><p class="hint">El puntaje se calcula con los terrenos que pasan tus filtros. Se normalizan precio por m² y metraje, y se suman indicadores de servicios, alcantarillado y terreno plano. No representa una tasación ni garantiza que una propiedad sea una buena inversión.</p>
+</aside>
+<main class="main">
+<div class="kpis">
+<div class="kpi"><span>Terrenos visibles</span><strong id="kCount">—</strong></div>
+<div class="kpi"><span>Parroquias con oferta</span><strong id="kParish">—</strong></div>
+<div class="kpi"><span>Precio medio por m²</span><strong id="kPrice">—</strong></div>
+<div class="kpi"><span>Metraje medio</span><strong id="kArea">—</strong></div>
+</div>
+<section class="statsbox">
+<h2>Estadísticos descriptivos de los terrenos filtrados</h2>
+<p class="explain">Se recalculan automáticamente al cambiar los filtros. CV = desviación estándar poblacional / promedio × 100. Asimetría = tercer momento estandarizado; curtosis = exceso de curtosis (una distribución normal tiene 0).</p>
+<div id="statsTable"></div>
+</section>
+<section class="statsbox">
+<h2>Regresión Lineal y Función de Costo ML (Valor vs. Metraje)</h2>
+<p class="explain">Modelo ŷ = θ₀ + θ₁·Metraje ajustado dinámicamente sobre los terrenos filtrados. Función de costo J(θ₀, θ₁) = (1 / 2n) · Σ(ŷᵢ − yᵢ)².</p>
+<div id="regStatsTable"></div>
+<div class="reg-grid">
+  <div id="plotTheta1" style="height:330px"></div>
+  <div id="plotTheta0" style="height:330px"></div>
+</div>
+<div id="plot3D" style="height:470px;margin-top:12px"></div>
+</section>
+<div class="mapbox"><div class="maphead"><b>Mapa de parroquias y oferta registrada</b><small id="mapStatus">Cargando límites parroquiales…</small></div><div id="map"></div></div>
+<section class="results">
+<div class="results-head"><h2 style="margin:0">Recomendación y terrenos disponibles</h2><small id="resultCount"></small></div>
+<div id="recommendation"></div><div id="cards" class="cards"></div>
+</section>
+<div class="hint">Nota geográfica: el archivo no contiene coordenadas de cada terreno. Por eso, el mapa presenta límites parroquiales y datos agregados por parroquia, no la ubicación exacta de cada lote. “Santa Isabel” aparece en el Excel, pero pertenece a otro cantón, no al cantón Cuenca.</div>
+</main></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const DATA = [{"ID": 1, "Nombre": "STEVEN", "Metraje": 3485.0, "Valor": 169000, "Rural- Urbano": "Rural", "Alcantarillado": "Si", "Servicios Basicos": "Si", "Plano - Irregular": "Plano", "Parroquia": "Tarqui", "Valor por m2": 48.493543758967, "URL": "https://www.plusvalia.com/propiedades/clasificado/vecltein-terreno-de-venta-en-tarqui-sector-rosa-de-oro-145190050.html?n_src=Listado&n_pg=1&n_pos=1"}, {"ID": 2, "Nombre": "STEVEN", "Metraje": 1333.0, "Valor": 95000, "Rural- Urbano": "Rural", "Alcantarillado": "Si", "Servicios Basicos": "Si", "Plano - Irregular": "Irregular", "Parroquia": "Tarqui", "Valor por m2": 71.26781695423855, "URL": "https://www.plusvalia.com/propiedades/clasificado/vecltein-terreno-en-venta-conjunto-privado.-a-15-minutos-de-146818628.html?n_src=Listado&n_pg=1&n_pos=2"}, {"ID": 3, "Nombre": "STEVEN", "Metraje": 4243.0, "Valor": 45000, "Rural- Urbano": "Rural", "Alcantarillado": "No", "Servicios Basicos": "Si", "Plano - Irregular": "Irregular", "Parroquia": "Tarqui", "Valor por m2": 10.605703511666274, "URL": "https://www.plusvalia.com/propiedades/clasificado/vecltein-terreno-de-venta-en-tarqui-sector-santa-rosa-145187571.html?n_src=Listado&n_pg=1&n_pos=3"}, {"ID": 4, "Nombre": "STEVEN", "Metraje": 1000.0, "Valor": 63900, "Rural- Urbano": "Rural", "Alcantarillado": "No", "Servicios Basicos": "Si", "Plano - Irregular": "Irregular", "Parroquia": "Tarqui", "Valor por m2": 63.9, "URL": "https://www.plusvalia.com/propiedades/clasificado/vecltein-lote-a-excelente-precio-a-minutos-de-cuenca.-147543653.html?n_src=Listado&n_pg=1&n_pos=6"}, {"ID": 5, "Nombre": "STEVEN", "Metraje": 160.0, "Valor": 13500, "Rural- Urbano": "Rural", "Alcantarillado": "Si", "Servicios Basicos": "Si", "Plano - Irregular": "Irregular", "Parroquia": "Tarqui", "Valor por m2": 84.375, "URL": "https://www.plusvalia.com/propiedades/clasificado/vecltein-vendo-terreno-de-oportunidad-en-ranco-alegre-en-148488506.html?n_src=Listado&n_pg=1&n_pos=7"}, {"ID": 6, "Nombre": "JHON", "Metraje": 1860.0, "Valor": 55000, "Rural- Urbano": "Rural", "Alcantarillado": "Si", "Servicios Basicos": "Si", "Plano - Irregular": "Irregular", "Parroquia": "Tarqui", "Valor por m2": 29.56989247311828, "URL": "https://www.plusvalia.com/propiedades/clasificado/vecltein--terreno-en-venta-gran-oportunidad-de-inversion!-148491609.html?n_src=Listado&n_pg=1&n_pos=6"}, {"ID": 7, "Nombre": "JHON", "Metraje": 3000.0, "Valor": 150000, "Rural- Urbano": "Rural", "Alcantarillado": "Si", "Servicios Basicos": "No", "Plano - Irregular": "Irregular", "Parroquia": "Tarqui", "Valor por m2": 50.0, "URL": "https://www.plusvalia.com/propiedades/clasificado/vecltein-vendo-terreno-en-cuenca-sector-chaullayacu-tarqui-147925705.html?n_src=Listado&n_pg=1&n_pos=7"}, {"ID": 8, "Nombre": "JHON", "Metraje": 5454.0, "Valor": 165000, "Rural- Urbano": "Rural", "Alcantarillado": "No", "Servicios Basicos": "Si", "Plano - Irregular": "Irregular", "Parroquia": "Tarqui", "Valor por m2": 30.253025302530254, "URL": "https://www.plusvalia.com/propiedades/clasificado/vecltein-vendo-terreno-en-tarqui-sector-carmen-de-tarqui-147934775.html?n_src=Listado&n_pg=1&n_pos=8"}, {"ID": 9, "Nombre": "JHON", "Metraje": 1600.0, "Valor": 192000, "Rural- Urbano": "Rural", "Alcantarillado": "No", "Servicios Basicos": "Si", "Plano - Irregular": "Irregular", "Parroquia": "Tarqui", "Valor por m2": 120.0, "URL": "https://www.plusvalia.com/propiedades/clasificado/vecltein-terreno-en-venta-conjunto-exclusivo-zhucay-tarqui-146248529.html?n_src=Listado&n_pg=1&n_pos=9"}, {"ID": 10, "Nombre": "JHON", "Metraje": 1431.0, "Valor": 78000, "Rural- Urbano": "Rural", "Alcantarillado": "Si", "Servicios Basicos": "Si", "Plano - Irregular": "Plano", "Parroquia": "Tarqui", "Valor por m2": 54.507337526205454, "URL": "https://www.plusvalia.com/propiedades/clasificado/vecltein--tu-oportunidad-de-inversion-en-tarqui!-147677822.html?n_src=Listado&n_pg=1&n_pos=10"}, {"ID": 11, "Nombre": "ALEJANDRO", "Metraje": 1000.0, "Valor": 90000, "Rural- Urbano": "Rural", "Alcantarillado": "Si", "Servicios Basicos": "Si", "Plano - Irregular": "Plano", "Parroquia": "Tarqui", "Valor por m2": 90.0, "URL": "https://www.plusvalia.com/propiedades/clasificado/vecltein-hermoso-terreno-en-venta-sector-zhucay-146258397.html?n_src=Listado&n_pg=1&n_pos=11"}, {"ID": 12, "Nombre": "ALEJANDRO", "Metraje": 9500.0, "Valor": 330000, "Rural- Urbano": "Rural", "Alcantarillado": "Si", "Servicios Basicos": "Si", "Plano - Irregular": "Plano", "Parroquia": "Tarqui", "Valor por m2": 34.73684210526316, "URL": "https://www.plusvalia.com/propiedades/clasificado/vecltein-hermoso-terreno-en-venta-sector-tarqui-146249643.html?n_src=Listado&n_pg=1&n_pos=12"}, {"ID": 13, "Nombre": "ALEJANDRO", "Metraje": 6428.0, "Valor": 152675, "Rural- Urbano": "Rural", "Alcantarillado": "Si", "Servicios Basicos": "Si", "Plano - Irregular": "Plano", "Parroquia": "Tarqui", "Valor por m2": 23.751555693839453, "URL": "
